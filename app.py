@@ -61,6 +61,7 @@ with st.sidebar:
     )
 
     if uploaded_files:
+        # print(uploaded_files[0].name)
         with st.spinner('Processando documentos...'):
             all_chuncks = []
             for uploaded_file in uploaded_files:
@@ -77,4 +78,17 @@ with st.sidebar:
 
     selected_model = st.sidebar.selectbox(label='Selecione o modelo LLM', options=model_options)
 
+# checking session massage
+if 'messages' not in st.session_state:
+    st.session_state['messages'] = []
+
 question = st.chat_input('Como posso ajudar?')
+
+if vector_store and question:
+    # looping messages
+    for message in st.session_state.messages:
+        st.chat_message(message.get('role')).write(message.get('content'))
+
+    st.chat_message('user').write(question)
+    # adding session messages form user
+    st.session_state.messages.append({'role': 'user', 'content': question})
