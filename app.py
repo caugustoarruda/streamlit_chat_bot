@@ -1,5 +1,5 @@
 import streamlit as st
-from langchain_openai import ChatOpenAI
+from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_community.document_loaders import PyPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 from langchain_community.utilities.sql_database import SQLDatabase
@@ -9,8 +9,11 @@ from langchain.prompts import PromptTemplate
 from langchain import hub
 import tempfile
 import os
+from langchain_chroma import Chroma
 
 from decouple import config
+os.environ['OPENAI_API_KEY'] = config('OPENAI_API_KEY')
+
 
 # db to persist rag
 persist_directory = 'db'
@@ -29,12 +32,22 @@ def process_pdf(file):
     chunks = text_spliter.split_documents(documents=docs)
     return chunks
 
+# check if bd exists(RAG)
+def load_existing_vector_store():
+    if os.path.exists(os.path.join(persist_directory)):
+        vector_store = Chroma(persist_directory=persist_directory, embedding_function=OpenAIEmbeddings())
+        return vector_store
+    return None
 
-model = ChatOpenAI(
-    api_key=config('OPENAI_API_KEY'),
-    model='gpt-4'
-    )
 
+def add_to_vector_store(chunks, vector_store=None):
+    if vector_store:
+        vector_store.add_documents(chunks)
+    else:
+        vector_store = Chroma.from_documents(documents=chunks, embedding=OpenAIEmbeddings(), persist_directory=persist_directory)
+    return vector_store
+
+vector_store = load_existing_vector_store()
 
 st.set_page_config(page_title='Chat PyGPT', page_icon='')
 st.header('Chat com seus documentos (RAG)')
@@ -54,7 +67,7 @@ with st.sidebar:
                 # chunck file
                 chunks = process_pdf(file=uploaded_file)
                 all_chuncks.extend(chunks)
-            print(all_chuncks)
+            vector_store = add_to_vector_store(chunks=all_chuncks, vector_store=vector_store)
 
     model_options = [
         'gpt-3.5-turbo',
