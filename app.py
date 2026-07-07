@@ -6,6 +6,9 @@ from langchain_community.utilities.sql_database import SQLDatabase
 from langchain_community.agent_toolkits.sql.toolkit import SQLDatabaseToolkit
 from langchain.agents import create_react_agent, AgentExecutor
 from langchain.prompts import PromptTemplate
+from langchain_core.prompts import ChatPromptTemplate
+from langchain.chains.combine_documents import create_stuff_documents_chain
+from langchain.chains.retrieval import create_retrieval_chain
 from langchain import hub
 import tempfile
 import os
@@ -46,6 +49,35 @@ def add_to_vector_store(chunks, vector_store=None):
     else:
         vector_store = Chroma.from_documents(documents=chunks, embedding=OpenAIEmbeddings(), persist_directory=persist_directory)
     return vector_store
+
+
+def ask_question(model, query, vector_store):
+    llm = ChatOpenAI(model=model)
+    retriever = vector_store.as_retriever()
+
+    system_prompt = '''
+      Use o contexto para responder as perguntas. Se não encontrar uma resposta no contexto, explique que não há informações disponiveis.
+      Responda em formato de markdown e com visualizaçoes elaboradas e interativas.
+      Contexto: {context}  
+    '''
+    # system message
+    messages = [('system', system_prompt)]
+    for message in st.session_state.messages:
+        messages.append((message.get('role'), message.get('content')))
+    
+    messages.append(('human', '{input}'))
+
+    prompt = ChatPromptTemplate.from_messages(messages)
+
+    question_answer_chain = create_stuff_documents_chain(llm=llm, prompt=prompt)
+
+    chain = create_retrieval_chain(retriever=retriever, combine_docs_chain=question_answer_chain)
+
+    response = chain.invoke({'input': query})
+    return response.get('answer')
+
+
+
 
 vector_store = load_existing_vector_store()
 
@@ -92,3 +124,14 @@ if vector_store and question:
     st.chat_message('user').write(question)
     # adding session messages form user
     st.session_state.messages.append({'role': 'user', 'content': question})
+    
+    with st.spinner("Buscando resposta..."):
+        # get the retrieve from db
+        response = ask_question(
+            model=selected_model,
+            query=question,
+            vector_store=vector_store
+        )
+
+        st.chat_message('ai').write(response)
+        st.session_state.messages.append({'role': 'ai', 'content': response})
