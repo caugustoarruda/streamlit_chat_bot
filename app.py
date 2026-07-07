@@ -2,14 +2,9 @@ import streamlit as st
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_community.document_loaders import PyPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_community.utilities.sql_database import SQLDatabase
-from langchain_community.agent_toolkits.sql.toolkit import SQLDatabaseToolkit
-from langchain.agents import create_react_agent, AgentExecutor
-from langchain.prompts import PromptTemplate
 from langchain_core.prompts import ChatPromptTemplate
 from langchain.chains.combine_documents import create_stuff_documents_chain
 from langchain.chains.retrieval import create_retrieval_chain
-from langchain import hub
 import tempfile
 import os
 from langchain_chroma import Chroma
@@ -124,7 +119,7 @@ if vector_store and question:
     st.chat_message('user').write(question)
     # adding session messages form user
     st.session_state.messages.append({'role': 'user', 'content': question})
-    
+
     with st.spinner("Buscando resposta..."):
         # get the retrieve from db
         response = ask_question(
